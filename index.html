@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小托福单词训练 - 最终版</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f4f7f9;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            text-align: center;
+            box-sizing: border-box;
+        }
+        h1, #quiz-title {
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+        #start-screen, #summary-screen, #wordbook-screen {
+            padding: 40px 0;
+        }
+        #quiz-screen, #wordbook-screen, #summary-screen {
+            display: none;
+        }
+        #progress-bar-container {
+            width: 100%;
+            background-color: #e0e0e0;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            height: 10px;
+        }
+        #progress-bar {
+            width: 0%;
+            height: 100%;
+            background-color: #3498db;
+            border-radius: 5px;
+            transition: width 0.3s ease-in-out;
+        }
+        .sentence-container {
+            min-height: 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+        #sentence-display {
+            font-size: 1.5em;
+            color: #2c3e50;
+            margin: 0;
+            line-height: 1.6;
+        }
+        #translation-display {
+            font-size: 1.1em;
+            color: #7f8c8d;
+            margin-top: 10px;
+            display: none;
+        }
+        #options-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .option-btn {
+            padding: 15px 20px;
+            font-size: 1.1em;
+            border: 2px solid #bdc3c7;
+            background-color: #ffffff;
+            color: #2c3e50;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 60px;
+        }
+        .option-btn .translation {
+            font-size: 0.8em;
+            color: #555;
+            margin-top: 8px;
+            font-weight: normal;
+        }
+        .correct .translation { color: white; }
+        .incorrect .translation { color: white; }
+        .option-btn:hover:not(:disabled) {
+            background-color: #ecf0f1;
+            border-color: #3498db;
+        }
+        .option-btn:disabled { cursor: not-allowed; opacity: 0.9; }
+        .correct { background-color: #2ecc71 !important; border-color: #27ae60 !important; color: white !important; }
+        .incorrect { background-color: #e74c3c !important; border-color: #c0392b !important; color: white !important; }
+        .action-buttons { margin-top: 30px; display: flex; justify-content: space-between; align-items: center; }
+        .control-buttons, .start-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;}
+        .action-btn { padding: 10px 20px; font-size: 1em; border-radius: 8px; border: none; cursor: pointer; transition: background-color 0.2s; }
+        #toggle-translation { background-color: #95a5a6; color: white; }
+        #toggle-translation:hover { background-color: #7f8c8d; }
+        #prev-word-btn, #wordbook-btn { background-color: #f39c12; color: white; }
+        #reset-btn { background-color: #e74c3c; color: white; }
+        #prev-word-btn:hover:not(:disabled), #wordbook-btn:hover { background-color: #e67e22; }
+        #reset-btn:hover { background-color: #c0392b; }
+        #next-word-btn, #start-btn, #next-batch-btn { background-color: #3498db; color: white; }
+        #next-word-btn:hover, #start-btn:hover, #next-batch-btn:hover { background-color: #2980b9; }
+        #next-word-btn { display: none; }
+        #prev-word-btn:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+        #summary-screen h2 { color: #3498db; }
+        #summary-message { font-size: 1.2em; }
+
+        /* Wordbook Styles */
+        #wordbook-controls { margin-bottom: 20px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        .sort-btn { background-color: #95a5a6; color: white; }
+        .sort-btn.active { background-color: #3498db; }
+        #wordbook-list { max-height: 60vh; overflow-y: auto; text-align: left; padding: 10px; border: 1px solid #e0e0e0; border-radius: 8px; }
+        .wordbook-item { padding: 12px; border-bottom: 1px solid #ecf0f1; display: flex; justify-content: space-between; align-items: center; }
+        .wordbook-item:last-child { border-bottom: none; }
+        .wordbook-word { font-size: 1.2em; font-weight: bold; color: #2c3e50; }
+        .wordbook-wrong-count { color: white; font-size: 0.8em; padding: 3px 8px; border-radius: 10px; }
+        .wordbook-wrong-count.errors { background-color: #e74c3c; }
+        .wordbook-wrong-count.no-errors { background-color: #bdc3c7; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <div id="start-screen">
+            <h1>小托福单词训练</h1>
+            <p id="loading-message">正在加载词汇表...</p>
+            <p id="word-count"></p>
+            <div class="start-buttons">
+                <button class="action-btn" id="start-btn" style="display: none;">开始训练</button>
+                <button class="action-btn" id="wordbook-btn" style="display: none;">单词本</button>
+                <button class="action-btn" id="reset-btn" style="display: none;">重置所有记录</button>
+            </div>
+        </div>
+
+        <div id="wordbook-screen">
+            <h1>单词本</h1>
+            <div id="wordbook-controls">
+                <button class="action-btn" id="wordbook-back-btn">返回主页</button>
+                <button class="action-btn sort-btn active" data-sort="added">按学习顺序</button>
+                <button class="action-btn sort-btn" data-sort="alpha">按字母顺序</button>
+                <button class="action-btn sort-btn" data-sort="errors">按错误次数</button>
+            </div>
+            <div id="wordbook-list"></div>
+        </div>
+
+        <div id="quiz-screen">
+            <h2 id="quiz-title">本轮训练</h2>
+            <div id="progress-bar-container"><div id="progress-bar"></div></div>
+            <p id="progress-text">1 / 30</p>
+            <div class="sentence-container">
+                <p id="sentence-display"></p>
+                <p id="translation-display"></p>
+            </div>
+            <div id="options-container"></div>
+            <div id="feedback-message" style="margin-top: 20px; font-weight: bold;"></div>
+            <div class="action-buttons">
+                <button class="action-btn" id="toggle-translation">显示/隐藏中文翻译</button>
+                <div class="control-buttons">
+                    <button class="action-btn" id="prev-word-btn">上一个</button>
+                    <button class="action-btn" id="next-word-btn">下一个</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="summary-screen">
+            <h2 id="summary-title"></h2>
+            <p id="summary-message"></p>
+            <button class="action-btn" id="next-batch-btn">开始下一轮</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const loadingMessage = document.getElementById('loading-message'), wordCountDisplay = document.getElementById('word-count');
+            const startBtn = document.getElementById('start-btn'), wordbookBtn = document.getElementById('wordbook-btn'), resetBtn = document.getElementById('reset-btn');
+            const quizScreen = document.getElementById('quiz-screen'), startScreen = document.getElementById('start-screen'), summaryScreen = document.getElementById('summary-screen'), wordbookScreen = document.getElementById('wordbook-screen');
+            const quizTitle = document.getElementById('quiz-title');
+            const progressBar = document.getElementById('progress-bar'), progressText = document.getElementById('progress-text');
+            const sentenceDisplay = document.getElementById('sentence-display'), translationDisplay = document.getElementById('translation-display');
+            const optionsContainer = document.getElementById('options-container');
+            const feedbackMessage = document.getElementById('feedback-message');
+            const toggleTranslationBtn = document.getElementById('toggle-translation'), nextWordBtn = document.getElementById('next-word-btn'), prevWordBtn = document.getElementById('prev-word-btn');
+            const summaryTitle = document.getElementById('summary-title'), summaryMessage = document.getElementById('summary-message'), nextBatchBtn = document.getElementById('next-batch-btn');
+            const wordbookList = document.getElementById('wordbook-list'), wordbookControls = document.getElementById('wordbook-controls'), wordbookBackBtn = document.getElementById('wordbook-back-btn');
+
+            // --- State Variables ---
+            let allWords = [], wordMap = new Map();
+            let unseenWords = [];
+            let wordsForRetraining = [];
+            let currentBatch = [], mainRoundInitialBatch = [], mainRoundWrongWords = [];
+            let currentWordIndex = 0, currentWordData = null;
+            let quizState = 'main';
+            let wordbookData = {}, currentSort = 'added';
+            const BATCH_SIZE = 30, WORDBOOK_KEY = 'toeflJuniorWordbook';
+            
+            // --- Core Functions ---
+            function speakWord(word) {
+                if ('speechSynthesis' in window) {
+                    const utterance = new SpeechSynthesisUtterance(word);
+                    utterance.lang = 'en-US';
+                    window.speechSynthesis.cancel();
+                    window.speechSynthesis.speak(utterance);
+                } else { console.warn("浏览器不支持语音朗读。"); }
+            }
+            
+            async function loadVocabulary() {
+                try {
+                    loadWordbookFromStorage();
+                    const response = await fetch('小托福词汇表.csv');
+                    if (!response.ok) throw new Error(`无法加载词汇表: ${response.statusText}`);
+                    const text = await response.text();
+                    
+                    allWords = text.trim().split('\n').slice(1).map(line => {
+                        if (!line.trim()) return null;
+                        const parts = []; let lastIndex = -1;
+                        for(let i = 0; i < 4; i++) {
+                            if (i === 3) { parts.push(line.substring(lastIndex + 1)); break; }
+                            const commaIndex = line.indexOf(',', lastIndex + 1);
+                            if (commaIndex === -1 && i < 3) return null;
+                            parts.push(line.substring(lastIndex + 1, commaIndex));
+                            lastIndex = commaIndex;
+                        }
+                        if (parts.length >= 4) {
+                            return { word: parts[0].trim(), posAndDef: parts[1].trim(), sentence: parts[2].trim(), sentence_cn: parts[3].trim() };
+                        }
+                        return null;
+                    }).filter(w => w && w.word && w.sentence && w.sentence.toLowerCase().includes(w.word.toLowerCase()));
+
+                    if (allWords.length === 0) throw new Error("词汇表为空、格式不正确或解析后无有效数据。");
+
+                    allWords.forEach(word => wordMap.set(word.word.toLowerCase(), word));
+                    unseenWords = shuffleArray(allWords.filter(w => !wordbookData[w.word]));
+                    
+                    loadingMessage.style.display = 'none';
+                    wordCountDisplay.textContent = `词汇表总共加载了 ${allWords.length} 个单词。`;
+                    startBtn.style.display = 'inline-block';
+                    wordbookBtn.style.display = 'inline-block';
+                    resetBtn.style.display = 'inline-block';
+                } catch (error) {
+                    loadingMessage.textContent = `错误: ${error.message}`;
+                    loadingMessage.style.color = 'red';
+                }
+            }
+
+            function shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+            
+            // --- Wordbook Functions ---
+            function loadWordbookFromStorage() {
+                const storedData = localStorage.getItem(WORDBOOK_KEY);
+                wordbookData = storedData ? JSON.parse(storedData) : {};
+            }
+
+            function saveWordbookToStorage() {
+                localStorage.setItem(WORDBOOK_KEY, JSON.stringify(wordbookData));
+            }
+            
+            function displayWordbook() {
+                wordbookList.innerHTML = '';
+                const words = Object.values(wordbookData);
+                if (currentSort === 'alpha') words.sort((a, b) => a.word.localeCompare(b.word));
+                else if (currentSort === 'errors') words.sort((a, b) => b.wrongCount - a.wrongCount || a.addedTimestamp - b.addedTimestamp);
+                else words.sort((a, b) => a.addedTimestamp - b.addedTimestamp);
+
+                if (words.length === 0) {
+                    wordbookList.innerHTML = '<p>单词本是空的，开始训练来添加单词吧！</p>';
+                    return;
+                }
+                words.forEach(word => {
+                    const item = document.createElement('div');
+                    item.className = 'wordbook-item';
+                    item.innerHTML = `
+                        <span class="wordbook-word">${word.word}</span>
+                        <span class="wordbook-wrong-count ${word.wrongCount > 0 ? 'errors' : 'no-errors'}">错误: ${word.wrongCount}</span>
+                    `;
+                    wordbookList.appendChild(item);
+                });
+            }
+
+            // --- Quiz Logic ---
+            function startNewTrainingSession() {
+                quizState = 'main';
+                quizTitle.textContent = "本轮训练";
+                mainRoundWrongWords = [];
+                currentBatch = [];
+                
+                const tempBatch = [...wordsForRetraining];
+                wordsForRetraining = [];
+                const needed = BATCH_SIZE - tempBatch.length;
+                if (unseenWords.length > 0) tempBatch.push(...unseenWords.splice(0, needed));
+                
+                currentBatch = shuffleArray(tempBatch);
+                mainRoundInitialBatch = [...currentBatch];
+                
+                currentWordIndex = 0;
+                displayCurrentWord();
+            }
+
+            function displayCurrentWord() {
+                if (!currentBatch || currentBatch.length === 0) {
+                    quizScreen.style.display = 'none';
+                    startScreen.style.display = 'block';
+                    startScreen.innerHTML = '<h1>🎉 恭喜你！已完成所有单词的训练！ 🎉</h1>';
+                    return;
+                }
+                currentWordData = currentBatch[currentWordIndex];
+                const progress = ((currentWordIndex + 1) / currentBatch.length) * 100;
+                progressBar.style.width = `${progress}%`;
+                progressText.textContent = `${currentWordIndex + 1} / ${currentBatch.length}`;
+                prevWordBtn.disabled = (currentWordIndex === 0);
+
+                const sentenceWithBlank = currentWordData.sentence.replace(new RegExp(currentWordData.word, 'gi'), '_______');
+                sentenceDisplay.innerHTML = sentenceWithBlank;
+                translationDisplay.textContent = currentWordData.sentence_cn;
+                translationDisplay.style.display = 'none';
+                
+                const options = generateOptions(currentWordData.word);
+                optionsContainer.innerHTML = '';
+                options.forEach(optionWord => {
+                    const button = document.createElement('button');
+                    button.classList.add('option-btn');
+                    button.dataset.word = optionWord;
+                    const wordText = document.createElement('span');
+                    wordText.textContent = optionWord;
+                    button.appendChild(wordText);
+                    button.addEventListener('click', handleOptionClick);
+                    optionsContainer.appendChild(button);
+                });
+                feedbackMessage.textContent = '';
+                nextWordBtn.style.display = 'none';
+            }
+
+            function generateOptions(correctWord) {
+                let options = [correctWord];
+                while (options.length < 4) {
+                    const randomWord = allWords[Math.floor(Math.random() * allWords.length)].word;
+                    if (!options.includes(randomWord)) options.push(randomWord);
+                }
+                return shuffleArray(options);
+            }
+            
+            function handleOptionClick(event) {
+                const selectedButton = event.currentTarget;
+                const selectedWord = selectedButton.dataset.word;
+                const isCorrect = selectedWord.toLowerCase() === currentWordData.word.toLowerCase();
+                
+                speakWord(currentWordData.word);
+                
+                Array.from(optionsContainer.children).forEach(btn => {
+                    btn.disabled = true;
+                    const wordData = wordMap.get(btn.dataset.word.toLowerCase());
+                    if (wordData) {
+                        const translationEl = document.createElement('small');
+                        translationEl.className = 'translation';
+                        translationEl.textContent = wordData.posAndDef;
+                        btn.appendChild(translationEl);
+                    }
+                    if (btn.dataset.word.toLowerCase() === currentWordData.word.toLowerCase()) btn.classList.add('correct');
+                });
+
+                if (!isCorrect) {
+                    selectedButton.classList.add('incorrect');
+                    feedbackMessage.textContent = `错误！正确答案是: ${currentWordData.word}`;
+                    feedbackMessage.style.color = '#e74c3c';
+
+                    if (quizState === 'main' && !mainRoundWrongWords.some(w => w.word === currentWordData.word)) {
+                       mainRoundWrongWords.push(currentWordData);
+                    }
+                    if (!wordsForRetraining.some(w => w.word === currentWordData.word)) {
+                       wordsForRetraining.push(currentWordData);
+                    }
+                } else {
+                    feedbackMessage.textContent = "正确！";
+                    feedbackMessage.style.color = '#2ecc71';
+                }
+                nextWordBtn.style.display = 'inline-block';
+            }
+            
+            function finishRound() {
+                if (quizState === 'main' && mainRoundWrongWords.length > 0) {
+                    quizState = 'review';
+                    quizTitle.textContent = "错误词汇复习";
+                    currentBatch = shuffleArray([...mainRoundWrongWords]);
+                    currentWordIndex = 0;
+                    displayCurrentWord();
+                } else {
+                    showSummary();
+                }
+            }
+
+            function showSummary() {
+                mainRoundInitialBatch.forEach(wordData => {
+                    if (!wordbookData[wordData.word]) {
+                        wordbookData[wordData.word] = { ...wordData, wrongCount: 0, addedTimestamp: Date.now() };
+                    }
+                    if (mainRoundWrongWords.some(w => w.word === wordData.word)) {
+                        wordbookData[wordData.word].wrongCount++;
+                    }
+                });
+                saveWordbookToStorage();
+
+                quizScreen.style.display = 'none';
+                summaryScreen.style.display = 'block';
+
+                if (mainRoundWrongWords.length === 0) {
+                    summaryTitle.textContent = "本轮训练完成！";
+                    summaryMessage.textContent = `太棒了！本轮全部正确！`;
+                } else {
+                    summaryTitle.textContent = "本轮训练完成！";
+                    summaryMessage.textContent = `你在主训练轮中答错了 ${mainRoundWrongWords.length} 个单词。`;
+                }
+                
+                if (unseenWords.length === 0 && wordsForRetraining.length === 0) {
+                     nextBatchBtn.textContent = "恭喜你！已完成所有单词！";
+                     nextBatchBtn.disabled = true;
+                } else {
+                    nextBatchBtn.textContent = "开始下一轮训练";
+                    nextBatchBtn.disabled = false;
+                }
+            }
+
+            // --- Event Listeners ---
+            startBtn.addEventListener('click', () => {
+                startScreen.style.display = 'none';
+                quizScreen.style.display = 'block';
+                startNewTrainingSession();
+            });
+
+            wordbookBtn.addEventListener('click', () => {
+                startScreen.style.display = 'none';
+                wordbookScreen.style.display = 'block';
+                displayWordbook();
+            });
+
+            resetBtn.addEventListener('click', () => {
+                if (confirm("您确定要重置所有学习记录吗？单词本和学习进度都将被清空，此操作不可撤销。")) {
+                    localStorage.removeItem(WORDBOOK_KEY);
+                    location.reload();
+                }
+            });
+
+            wordbookBackBtn.addEventListener('click', () => {
+                wordbookScreen.style.display = 'none';
+                startScreen.style.display = 'block';
+            });
+            
+            wordbookControls.addEventListener('click', (e) => {
+                if (e.target.classList.contains('sort-btn')) {
+                    wordbookControls.querySelector('.sort-btn.active').classList.remove('active');
+                    e.target.classList.add('active');
+                    currentSort = e.target.dataset.sort;
+                    displayWordbook();
+                }
+            });
+
+            prevWordBtn.addEventListener('click', () => {
+                if (currentWordIndex > 0) {
+                    currentWordIndex--;
+                    displayCurrentWord();
+                }
+            });
+
+            nextWordBtn.addEventListener('click', () => {
+                currentWordIndex++;
+                if (currentWordIndex >= currentBatch.length) {
+                    finishRound();
+                } else {
+                    displayCurrentWord();
+                }
+            });
+
+            toggleTranslationBtn.addEventListener('click', () => {
+                translationDisplay.style.display = (translationDisplay.style.display === 'none') ? 'block' : 'none';
+            });
+            
+            nextBatchBtn.addEventListener('click', () => {
+                summaryScreen.style.display = 'none';
+                quizScreen.style.display = 'block';
+                startNewTrainingSession();
+            });
+
+            loadVocabulary();
+        });
+    </script>
+</body>
+</html>
